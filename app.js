@@ -453,7 +453,7 @@ function connect() {
     send({ type: 'hello', name: myName, clientId: CLIENT_ID });
     if (URL_ROOM) {
       log('正在加入邀请的房间 ' + URL_ROOM + ' …');
-      send({ type: 'join', room: URL_ROOM });
+      requireSafetyBeforeStart(() => send({ type: 'join', room: URL_ROOM }));
     }
     updateStatus();
     log('已连接，正在获取房间列表…');
@@ -839,7 +839,7 @@ function renderRooms(rooms) {
     } else if (!r.started) {
       const btn = document.createElement('button');
       btn.textContent = '加入';
-      btn.onclick = () => send({ type: 'join', room: r.id });
+      btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'join', room: r.id }));
       item.appendChild(btn);
     }
 
@@ -1771,17 +1771,25 @@ function copyInvite() {
   }
 }
 
+function requireSafetyBeforeStart(action) {
+  if (!window.HuaxueshaSafety || typeof window.HuaxueshaSafety.requireGame !== 'function') {
+    if (els.status) els.status.textContent = '安全提示未加载，本局未开始。请刷新页面后重试。';
+    return false;
+  }
+  return window.HuaxueshaSafety.requireGame(action);
+}
+
 els.connectBtn.onclick = connect;
-els.quickBtn.onclick = () => send({ type: 'quick', character: myCharacter });
-els.botBtn.onclick = () => send({ type: 'create_bot', players: 2, difficulty: botDifficulty(), character: myCharacter });
-els.bot2Btn.onclick = () => send({ type: 'create_bot', players: 3, difficulty: botDifficulty(), character: myCharacter });
-els.bot3Btn.onclick = () => send({ type: 'create_bot', players: 4, difficulty: botDifficulty(), character: myCharacter });
-els.create2Btn.onclick = () => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 2, character: myCharacter });
-els.create3Btn.onclick = () => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 3, character: myCharacter });
-els.create4Btn.onclick = () => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 4, character: myCharacter });
+els.quickBtn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'quick', character: myCharacter }));
+els.botBtn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create_bot', players: 2, difficulty: botDifficulty(), character: myCharacter }));
+els.bot2Btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create_bot', players: 3, difficulty: botDifficulty(), character: myCharacter }));
+els.bot3Btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create_bot', players: 4, difficulty: botDifficulty(), character: myCharacter }));
+els.create2Btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 2, character: myCharacter }));
+els.create3Btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 3, character: myCharacter }));
+els.create4Btn.onclick = () => requireSafetyBeforeStart(() => send({ type: 'create', room: (els.createCode.value || '').trim().toUpperCase(), players: 4, character: myCharacter }));
 els.joinBtn.onclick = () => {
   const code = (els.roomInput.value || '').trim().toUpperCase();
-  if (code) send({ type: 'join', room: code, character: myCharacter });
+  if (code) requireSafetyBeforeStart(() => send({ type: 'join', room: code, character: myCharacter }));
 };
 els.copyBtn.onclick = copyInvite;
 els.copyBtn2.onclick = copyInvite;
@@ -1808,7 +1816,9 @@ els.againBtn.onclick = () => {
   const wasSurrendered = surrendered;
   const wasSpectating = spectating;
   leaveToLobby();
-  if (!wasSpectating && !wasSurrendered) send({ type: 'quick' });
+  if (!wasSpectating && !wasSurrendered) {
+    requireSafetyBeforeStart(() => send({ type: 'quick' }));
+  }
 };
 
 // 聊天栏
