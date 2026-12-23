@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>化学 AI · 本地实验台</title>
+  <style>
+    :root {
+      --ink: #14211c;
+      --muted: #64746d;
+      --paper: #f2eee2;
+      --panel: #fffdf7;
+      --line: #ded8c7;
+      --green: #0d3b2e;
+      --green-2: #176b52;
+      --amber: #ffb340;
+      --amber-2: #e68a00;
+      --shadow: 0 18px 50px rgba(18, 40, 32, .10);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 700px at 85% -10%, rgba(255, 179, 64, .22), transparent 60%),
+        radial-gradient(900px 600px at -10% 100%, rgba(13, 59, 46, .12), transparent 60%),
+        var(--paper);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    }
+    .topline { height: 8px; background: var(--amber); }
+    .shell { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+    header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; }
+    .eyebrow { margin: 0 0 7px; color: var(--muted); font-size: 11px; letter-spacing: .18em; font-family: Consolas, monospace; }
+    h1 { margin: 0; font-family: Georgia, "Songti SC", "STSong", serif; font-weight: 700; font-size: clamp(28px, 4vw, 45px); letter-spacing: .02em; color: var(--green); }
+    .sub { margin: 9px 0 0; color: var(--muted); font-size: 13px; }
+    .status {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid rgba(13, 59, 46, .18);
+      border-radius: 999px; background: rgba(255, 253, 247, .72); color: var(--green); font-size: 12px; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #17a673; box-shadow: 0 0 0 4px rgba(23, 166, 115, .14); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); gap: 20px; margin-top: 24px; align-items: start; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+    .chat-panel { overflow: hidden; }
+    .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+    .chat-title { font-weight: 700; font-size: 14px; color: var(--green); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 0; }
+    .chip { border: 1px solid var(--line); border-radius: 999px; background: #f8f4e8; color: var(--green); padding: 6px 11px; font: inherit; font-size: 12px; cursor: pointer; transition: .15s ease; }
+    .chip:hover { background: #ffefd0; border-color: #e7b56f; transform: translateY(-1px); }
+    .messages { height: min(54vh, 530px); min-height: 320px; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 13px; scroll-behavior: smooth; }
+    .msg { max-width: 92%; padding: 12px 14px; border-radius: 14px; line-height: 1.72; white-space: pre-wrap; font-size: 13.5px; word-break: break-word; }
+    .msg.user { align-self: flex-end; background: var(--green); color: #f7f4e8; border-bottom-right-radius: 5px; }
+    .msg.bot { align-self: flex-start; background: #f6f1e3; border: 1px solid #e7dfcc; border-bottom-left-radius: 5px; color: #203028; }
+    .msg.bot h4 { margin: 0 0 8px; font-size: 12px; color: var(--green-2); letter-spacing: .08em; }
+    .msg .muted { color: var(--muted); font-size: 12px; }
+    .composer { display: flex; gap: 10px; padding: 13px 16px 16px; border-top: 1px solid var(--line); background: rgba(255, 253, 247, .7); }
+    textarea, input[type="text"] { width: 100%; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); border-radius: 12px; padding: 11px 13px; font: inherit; font-size: 13.5px; outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+    textarea { resize: vertical; min-height: 46px; max-height: 150px; line-height: 1.55; }
+    textarea:focus, input[type="text"]:focus { border-color: #d59b45; box-shadow: 0 0 0 3px rgba(255, 179, 64, .18); }
+    button.primary { border: 0; border-radius: 12px; background: var(--green); color: #fffdf7; padding: 0 18px; min-width: 86px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; transition: .15s ease; }
+    button.primary:hover { background: var(--green-2); }
+    button.primary:disabled { opacity: .55; cursor: wait; }
+    .side { display: flex; flex-direction: column; gap: 16px; }
+    .side .panel { padding: 17px; }
+    .side h2 { margin: 0 0 4px; font-size: 14px; color: var(--green); }
+    .side p { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .field-row { display: flex; gap: 8px; }
+    .field-row input { flex: 1; }
+    .field-row button.primary { min-width: 72px; height: 42px; }
+    .suggest-result { margin-top: 13px; color: #203028; font-size: 13px; line-height: 1.7; }
+    .suggest-result .empty { color: var(--muted); font-size: 12px; }
+    .result-item { padding: 9px 0; border-top: 1px dashed #e4dcc9; }
+    .result-item:first-child { border-top: 0; padding-top: 0; }
+    .result-id { display: inline-block; margin-right: 7px; padding: 1px 7px; border-radius: 5px; background: #e7f2ec; color: var(--green-2); font-family: Consolas, monospace; font-size: 11px; font-weight: 700; }
+    .result-text { font-size: 12.5px; }
+    .result-note { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .stat { border: 1px solid var(--line); border-radius: 11px; padding: 9px 8px; background: #fbf8ef; text-align: center; }
+    .stat b { display: block; font-family: Georgia, serif; font-size: 21px; color: var(--green); line-height: 1.1; }
+    .stat span { color: var(--muted); font-size: 10.5px; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .link-btn { border: 1px solid var(--line); border-radius: 9px; background: #fffdf8; color: var(--green); text-decoration: none; padding: 7px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .link-btn:hover { background: #ffefd0; }
+    .manual-text { min-height: 92px; font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12px; line-height: 1.65; }
+    .manual-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+    .manual-actions .primary { height: 36px; padding: 0 13px; min-width: 0; }
+    .manual-actions .link-btn { height: 36px; }
+    .manual-result { margin-top: 10px; font-size: 12px; line-height: 1.65; }
+    .manual-entry { padding: 7px 0; border-top: 1px dashed #e4dcc9; }
+    .manual-entry:first-child { border-top: 0; padding-top: 0; }
+    .manual-entry small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .manual-entry .ok { color: #0f7a53; }
+    .manual-entry .bad { color: #b23a2e; }
+    .manual-result .empty { color: var(--muted); font-size: 12px; }
+    .footnote { padding: 15px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+    .footnote b { color: var(--green); }
+    .typing { color: var(--muted); font-size: 12px; }
+    .battle-panel { background: linear-gradient(180deg, #fffaf6 0%, #fff3ec 100%); border-color: #e8c3b6; }
+    .battle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .battle-head h2 { margin: 0 0 4px; font-size: 15px; color: #8f1d14; }
+    .battle-head p { margin: 0; color: #8a5c54; font-size: 11.5px; line-height: 1.55; }
+    .battle-live { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e3a79a; border-radius: 999px; background: #fff; color: #b3261e; padding: 3px 8px; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+    .battle-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d92d20; animation: livePulse 1.1s ease-in-out infinite; }
+    @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+    .battle-frame { display: block; width: 100%; height: 680px; margin-top: 10px; border: 0; border-radius: 12px; background: #120b0b; }
+    .battle-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+    .battle-actions .link-btn { font-size: 11px; padding: 6px 9px; }
+    .battle-hint { color: #a26d63; font-size: 10.5px; line-height: 1.5; margin-top: 7px; }
+    .dispute-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .dispute-panel h2 { margin: 0 0 5px; font-size: 15px; color: var(--green); }
+    .dispute-panel p { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+    .dispute-icon { width: 122px; height: 122px; flex: 0 0 122px; object-fit: contain; border: 1px solid var(--line); border-radius: 16px; background: #fff; cursor: pointer; user-select: none; -webkit-user-drag: none; padding: 3px; }
+    .dispute-icon:active { transform: scale(.97); }
+    .dispute-caption { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; text-align: center; }
+    .dispute-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+    .dispute-actions .link-btn { height: 32px; padding: 0 10px; font-size: 11px; }
+    .dispute-status { color: var(--muted); font-size: 11px; }
+    .dispute-list { margin-top: 8px; max-height: 180px; overflow-y: auto; }
+    .dispute-item { padding: 7px 0; border-top: 1px dashed #e4dcc9; font-size: 12px; line-height: 1.65; }
+    .dispute-item:first-child { border-top: 0; padding-top: 0; }
+    .wavy { text-decoration: underline wavy #d92d20; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+    .dispute-meta { display: block; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+    .quiz-panel { margin-top: 22px; padding: 18px 20px; }
+    .quiz-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .quiz-panel h2 { margin: 0 0 5px; font-size: 19px; color: var(--green); }
+    .quiz-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .quiz-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .quiz-controls select { border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; color: var(--ink); padding: 9px 11px; font: inherit; font-size: 12px; }
+    .quiz-controls .primary { height: 38px; min-width: 0; padding: 0 14px; }
+    .quiz-scorebar { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 14px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .quiz-scorebar b { color: var(--green); font-size: 14px; }
+    .quiz-box { margin-top: 14px; }
+    .quiz-progress { color: var(--muted); font-size: 11px; letter-spacing: .05em; margin-bottom: 6px; }
+    .quiz-prompt { font-size: 20px; font-weight: 700; color: var(--green); padding: 12px 14px; background: #f8f4e8; border: 1px solid #e7dfcc; border-radius: 12px; line-height: 1.6; word-break: break-word; }
+    .quiz-input-row { display: flex; gap: 8px; margin-top: 10px; }
+    .quiz-input-row input { flex: 1; }
+    .quiz-input-row .primary { height: 42px; min-width: 72px; }
+    .quiz-feedback { margin-top: 12px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: #fbf8ef; line-height: 1.7; font-size: 13px; }
+    .quiz-feedback.good { border-color: #9bd6bb; background: #eef9f3; color: #0c5b40; }
+    .quiz-feedback.bad { border-color: #e5b2aa; background: #fdf0ed; color: #8f2f23; }
+    .quiz-feedback b { font-size: 15px; }
+    .quiz-feedback small { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.65; }
+    .quiz-next { margin-top: 10px; height: 38px; padding: 0 14px; }
+    .quiz-summary { padding: 4px 0; }
+    .quiz-summary h3 { margin: 0 0 6px; color: var(--green); }
+    .quiz-summary p { margin: 0 0 8px; font-size: 13px; }
+    .quiz-wrong-item { padding: 7px 0; border-top: 1px dashed #e4dcc9; font-size: 12px; color: var(--muted); }
+    .quiz-wrong-item b { color: var(--ink); font-size: 15px; }
+    .quiz-teen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    @media (max-width: 880px) {
+      .layout { grid-template-columns: 1fr; }
+      .messages { height: 46vh; min-height: 280px; }
+      .shell { padding: 20px 14px 34px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topline"></div>
+  <div class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">LOCAL CHEMISTRY AI · REACTION POOL</p>
+        <h1>化学 AI · 本地实验台</h1>
+        <p class="sub">以 <code>reactions.txt</code> 为反应池，本机运行；先看问答与反应推荐效果。</p>
+      </div>
+      <div class="status"><span class="dot"></span><span id="statusText">本地服务运行中</span></div>
+    </header>
+
+    <section class="panel quiz-panel" id="quizPanel">
+      <div class="quiz-top">
+        <div>
+          <p class="eyebrow">QUIZ · REACTION POOL</p>
+          <h2>反应物 → 产物 答题</h2>
+          <p class="quiz-desc">从当前反应池随机抽题；答错不会写入反应库。用中文卡牌名，多个产物用 + 分隔，例如：<code>水×2</code>。</p>
+        </div>
+        <div class="quiz-controls">
+          <select id="quizScope" aria-label="答题范围">
+            <option value="all">全部反应</option>
+            <option value="manual">只考手动添加</option>
+          </select>
+          <button class="primary" id="quizStartBtn">开始 5 题</button>
+        </div>
+      </div>
+      <div class="quiz-scorebar">
+        <span>答对 <b id="quizScore">0 / 0</b></span>
+        <span>连对 <b id="quizStreak">0</b></span>
+        <span>题库可用 <b id="quizAvailable">—</b></span>
+      </div>
+      <div id="quizBox" class="quiz-box"><p class="quiz-desc">点“开始 5 题”进入答题。答对给正反馈；答错会显示正确产物和反应式，并扣掉连对。</p></div>
+    </section>
+
+    <div class="layout">
+      <section class="panel chat-panel">
+        <div class="chat-head">
+          <div class="chat-title">问反应池</div>
+          <span class="typing" id="modeText">reaction-pool retrieval</span>
+        </div>
+        <div class="chip-row" id="chips">
+          <button class="chip" data-q="氢离子和氢氧根生成什么？">氢离子和氢氧根</button>
+          <button class="chip" data-q="R16">R16</button>
+          <button class="chip" data-q="氢氧化铁受热分解">氢氧化铁受热分解</button>
+          <button class="chip" data-q="铁和硫酸反应吗？">铁和硫酸</button>
+          <button class="chip" data-q="怎么制水？">怎么制水</button>
+        </div>
+        <div class="messages" id="messages">
+          <div class="msg bot">
+            <h4>化学 AI</h4>
+            你好，我是本地反应池 AI。问我“某几个反应物生成什么”“某张卡是什么”“R 编号对应哪条反应”，我会从 <b>reaction.txt</b> 里查给你。
+          </div>
+        </div>
+        <div class="composer">
+          <textarea id="question" rows="2" placeholder="例如：氢离子和氢氧根生成什么？"></textarea>
+          <button class="primary" id="askBtn">查询</button>
+        </div>
+        <div class="footnote">
+          <b>当前阶段：</b>反应池检索 + 规则反应推荐基线已经跑通。下一步接入自对弈训练的对局策略模型；问答后续可直接往 <code>corpus/</code> 加语料。
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel battle-panel" id="battlePanel">
+          <div class="battle-head">
+            <div>
+              <h2>4 人观战：AI 自对弈</h2>
+              <p>4 个化学 AI 自动开打，能看全部手牌、血条、爆炸和出局——血流成河。</p>
+            </div>
+            <span class="battle-live">LIVE</span>
+          </div>
+          <iframe id="battleFrame" class="battle-frame" title="4 个化学 AI 自动对战" loading="lazy"></iframe>
+          <div class="battle-actions">
+            <a class="link-btn" id="battleOpen" href="#" target="_blank" rel="noreferrer">新窗口看大屏</a>
+            <button class="link-btn" id="battleReload" type="button">重新开一局</button>
+          </div>
+          <p class="battle-hint">需要本机 8080 游戏服在运行；若右侧空白，点“新窗口看大屏”。</p>
+        </section>
+
+        <section class="panel">
+          <h2>手牌 → 可做反应</h2>
+          <p>输入当前手牌，按 reaction.txt 规则找出能构成的反应。用逗号或空格分隔，例如：<code>氢离子, 氢氧根, 水</code>。</p>
+          <div class="field-row">
+            <input id="hand" type="text" placeholder="氢离子, 氢氧根, 点燃" />
+            <button class="primary" id="suggestBtn">推荐</button>
+          </div>
+          <div class="suggest-result" id="suggestResult"><span class="empty">等待手牌输入…</span></div>
+        </section>
+
+        <section class="panel">
+          <h2>手动添加反应（零 token 校验）</h2>
+          <p>每行一条：<code>M1 硫酸 + 氢氧化铜 → 铜离子 + 水 + 硫酸根</code>。可用 <code>-&gt;</code>，不写编号自动生成 U001。本机校验卡牌名、编号/内容重复、电荷/电子当量差 ±1。带 <code>==</code> 的句子不会进入反应库，请改用下方“质疑池”图标。</p>
+          <textarea id="manualText" class="manual-text" placeholder="M1 硫酸 + 氢氧化铜 → 铜离子 + 水 + 硫酸根&#10;M2 硫酸 + 氢氧根 → 硫酸根 + 水"></textarea>
+          <div class="manual-actions">
+            <button class="primary" id="manualAddBtn">校验并加入</button>
+            <button class="link-btn" id="manualValidateBtn">只校验</button>
+            <button class="link-btn" id="manualLoadBtn">载入当前文件</button>
+          </div>
+          <div class="manual-result" id="manualResult"><span class="empty">校验结果会显示在这里。</span></div>
+        </section>
+
+        <section class="panel dispute-panel">
+          <div class="dispute-top">
+            <div>
+              <h2>质疑池</h2>
+              <p>输入带<strong>连等号（==）</strong>的表述，例如 <code>HCl==氯化氢（g）</code>，然后在 0.5 秒内用鼠标左键连点右侧图标 3 下，强制写入质疑池。只记录，不进入反应库。</p>
+              <p class="dispute-caption">图标为原图 1/4（122×122）<br>连按 3 下（总时长 &lt; 0.5s）</p>
+            </div>
+            <img id="forceIcon" class="dispute-icon" src="/chemistry-ai/reward-qr.png" width="122" height="122" alt="连按三次强制写入质疑池" draggable="false" />
+          </div>
+          <div class="dispute-actions">
+            <span id="disputeStatus" class="dispute-status">等待输入…</span>
+            <button class="link-btn" id="disputeClearBtn">清空质疑池</button>
+          </div>
+          <div class="dispute-list" id="disputeList"><span class="empty">暂无质疑条目。</span></div>
+        </section>
+
+        <section class="panel">
+          <h2>本地状态</h2>
+          <p>当前是第 1 阶段：先把 reaction.txt 变成可查询、可推荐、可继续加语料的本地服务。</p>
+          <div class="stats">
+            <div class="stat"><b id="statCards">—</b><span>卡牌</span></div>
+            <div class="stat"><b id="statReactions">—</b><span>反应</span></div>
+            <div class="stat"><b id="statCorpus">—</b><span>附加语料</span></div>
+            <div class="stat"><b id="statManual">—</b><span>手动反应</span></div>
+          </div>
+          <div class="links">
+            <a class="link-btn" href="/api/health" target="_blank" rel="noreferrer">API 状态</a>
+            <button class="link-btn" id="reloadBtn">重新加载语料</button>
+            <a class="link-btn" href="/api/ask" target="_blank" rel="noreferrer" style="display:none">ask</a>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>怎么继续加语料</h2>
+          <p>以后把新资料放进本目录的 <code>corpus/</code> 文件夹（.txt / .md），点击“重新加载语料”即可参与检索；对局 AI 的数据和策略模型之后再接。</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // 4 人观战：优先用当前访问的主机名连本机 8080 游戏服；iframe 和“新窗口看大屏”同步
+    const battleHost = location.hostname || '127.0.0.1';
+    const battleBase = `http://${battleHost}:8080/?watch=1&v=2`;
+    const battleFrame = document.getElementById('battleFrame');
+    const battleOpen = document.getElementById('battleOpen');
+    const battleReload = document.getElementById('battleReload');
+    if (battleFrame) battleFrame.src = battleBase;
+    if (battleOpen) battleOpen.href = battleBase;
+    if (battleReload) battleReload.addEventListener('click', () => {
+      if (battleFrame) battleFrame.src = battleBase + '&t=' + Date.now();
+    });
+
+    const messages = document.getElementById('messages');
+    const question = document.getElementById('question');
+    const askBtn = document.getElementById('askBtn');
+    const suggestBtn = document.getElementById('suggestBtn');
+    const hand = document.getElementById('hand');
+    const suggestResult = document.getElementById('suggestResult');
+    const manualText = document.getElementById('manualText');
+    const manualResult = document.getElementById('manualResult');
+    const manualAddBtn = document.getElementById('manualAddBtn');
+    const manualValidateBtn = document.getElementById('manualValidateBtn');
+    const manualLoadBtn = document.getElementById('manualLoadBtn');
+    const quizScope = document.getElementById('quizScope');
+    const quizStartBtn = document.getElementById('quizStartBtn');
+    const quizBox = document.getElementById('quizBox');
+    const quizScore = document.getElementById('quizScore');
+    const quizStreak = document.getElementById('quizStreak');
+    const quizAvailable = document.getElementById('quizAvailable');
+    const forceIcon = document.getElementById('forceIcon');
+    const disputeList = document.getElementById('disputeList');
+    const disputeStatus = document.getElementById('disputeStatus');
+    const disputeClearBtn = document.getElementById('disputeClearBtn');
+    let quiz = { questions: [], index: 0, correct: 0, answered: 0, streak: 0, best: 0, wrong: [], current: null, locked: false };
+    let lastFocusedInput = null;
+    let forceClickTimes = [];
+
+    function addMessage(role, text) {
+      const el = document.createElement('div');
+      el.className = 'msg ' + role;
+      if (role === 'bot') {
+        const h = document.createElement('h4');
+        h.textContent = '化学 AI';
+        el.appendChild(h);
+        el.appendChild(document.createTextNode(text));
+      } else {
+        el.textContent = text;
+      }
+      messages.appendChild(el);
+      messages.scrollTop = messages.scrollHeight;
+      return el;
+    }
+
+    async function ask(text) {
+      const q = (text || '').trim();
+      if (!q) return;
+      addMessage('user', q);
+      question.value = '';
+      const loading = addMessage('bot', '查询反应池中…');
+      askBtn.disabled = true;
+      try {
+        const res = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q })
+        });
+        const data = await res.json();
+        loading.remove();
+        addMessage('bot', data.ok ? data.answer : ('查询失败：' + (data.error || '未知错误')));
+      } catch (err) {
+        loading.remove();
+        addMessage('bot', '服务连接失败：' + err.message);
+      } finally {
+        askBtn.disabled = false;
+        question.focus();
+      }
+    }
+
+    async function suggest() {
+      const raw = hand.value.trim();
+      if (!raw) {
+        suggestResult.innerHTML = '<span class="empty">先输入手牌。</span>';
+        return;
+      }
+      suggestBtn.disabled = true;
+      suggestResult.innerHTML = '<span class="empty">计算中…</span>';
+      try {
+        const res = await fetch('/api/suggest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hand: raw })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          suggestResult.innerHTML = '<span class="empty">失败：' + (data.error || '未知错误') + '</span>';
+          return;
+        }
+        if (!data.suggestions || data.suggestions.length === 0) {
+          suggestResult.innerHTML = '<span class="empty">这手牌暂时凑不出反应池里的反应（点燃可代替加热，但高温需另备）。</span>';
+          return;
+        }
+        suggestResult.innerHTML = data.suggestions.map(item => `
+          <div class="result-item">
+            <span class="result-id">${item.id}</span><span class="result-text">${escapeHtml(item.display)}</span>
+          </div>`).join('');
+      } catch (err) {
+        suggestResult.innerHTML = '<span class="empty">连接失败：' + escapeHtml(err.message) + '</span>';
+      } finally {
+        suggestBtn.disabled = false;
+      }
+    }
+
+    async function manualRequest(save) {
+      const text = manualText.value.trim();
+      if (!text) {
+        manualResult.innerHTML = '<span class="empty">先粘贴要添加的反应。</span>';
+        return;
+      }
+      manualAddBtn.disabled = true;
+      manualValidateBtn.disabled = true;
+      manualResult.innerHTML = '<span class="empty">本机校验中（不耗 token）…</span>';
+      try {
+        const res = await fetch(save ? '/api/manual/add' : '/api/manual/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        const entries = data.entries || [];
+        if (data.error && entries.length === 0) {
+          manualResult.innerHTML = '<span class="empty bad">' + escapeHtml(data.error) + '</span>';
+          return;
+        }
+        const rows = entries.map(item => {
+          const cls = item.ok ? 'ok' : 'bad';
+          const delta = (item.chargeDelta > 0 ? '+' : '') + item.chargeDelta;
+          const state = item.ok ? '通过' : '未通过';
+          const errors = (item.errors && item.errors.length)
+            ? '<small class="bad">' + escapeHtml(item.errors.join('；')) + '</small>'
+            : '';
+          return `<div class="manual-entry">
+            <span class="result-id">${escapeHtml(item.id)}</span>
+            <span class="${cls}">${escapeHtml(item.display)}</span>
+            <small>电荷/电子差 Δ=${delta}（容差 ±1） · ${state}</small>
+            ${errors}
+          </div>`;
+        }).join('');
+        const title = data.ok && data.saved
+          ? '<div class="ok" style="margin-bottom:6px">已写入手动反应文件，并重新加载。</div>'
+          : (data.ok ? '<div class="ok" style="margin-bottom:6px">校验通过，未写入。</div>' : '<div class="bad" style="margin-bottom:6px">校验未通过，未写入。</div>');
+        manualResult.innerHTML = title + (rows || '<span class="empty">没有反应。</span>');
+        if (data.saved) {
+          manualText.value = '';
+          await loadHealth();
+        }
+      } catch (err) {
+        manualResult.innerHTML = '<span class="empty bad">连接失败：' + escapeHtml(err.message) + '</span>';
+      } finally {
+        manualAddBtn.disabled = false;
+        manualValidateBtn.disabled = false;
+      }
+    }
+
+    manualAddBtn.addEventListener('click', () => manualRequest(true));
+    manualValidateBtn.addEventListener('click', () => manualRequest(false));
+    manualLoadBtn.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/manual');
+        const data = await res.json();
+        manualText.value = data.text || '';
+        manualResult.innerHTML = '<span class="empty">已载入：' + escapeHtml(data.path || '') + '</span>';
+      } catch (err) {
+        manualResult.innerHTML = '<span class="empty bad">载入失败：' + escapeHtml(err.message) + '</span>';
+      }
+    });
+
+    function updateQuizStats() {
+      quizScore.textContent = quiz.correct + ' / ' + quiz.answered;
+      quizStreak.textContent = String(quiz.streak);
+    }
+
+    async function startQuiz() {
+      if (quizStartBtn.disabled) return;
+      quizStartBtn.disabled = true;
+      quizBox.innerHTML = '<p class="quiz-desc">正在抽题…</p>';
+      try {
+        const scope = quizScope.value;
+        const res = await fetch('/api/quiz/questions?count=5&scope=' + encodeURIComponent(scope));
+        const data = await res.json();
+        if (!data.ok) {
+          quizBox.innerHTML = '<p class="quiz-desc bad">' + escapeHtml(data.error || '抽题失败') + '</p>';
+          return;
+        }
+        quiz = { questions: data.questions || [], index: 0, correct: 0, answered: 0, streak: 0, best: 0, wrong: [], current: null, locked: false };
+        updateQuizStats();
+        renderQuizQuestion();
+      } catch (err) {
+        quizBox.innerHTML = '<p class="quiz-desc bad">连接失败：' + escapeHtml(err.message) + '</p>';
+      } finally {
+        quizStartBtn.disabled = false;
+      }
+    }
+
+    function renderQuizQuestion() {
+      if (!quiz.questions.length) return;
+      quiz.current = quiz.questions[quiz.index];
+      quiz.locked = false;
+      const category = quiz.current.manual ? '手动添加' : quiz.current.category;
+      quizBox.innerHTML = `
+        <div class="quiz-progress">第 ${quiz.index + 1} / ${quiz.questions.length} 题 · ${escapeHtml(category)}</div>
+        <div class="quiz-prompt">${escapeHtml(quiz.current.prompt)}</div>
+        <div class="quiz-input-row">
+          <input id="quizAnswer" type="text" placeholder="写产物，例如：水×2" autocomplete="off" />
+          <button class="primary" id="quizSubmitBtn">提交</button>
+        </div>
+        <div id="quizFeedback"></div>`;
+      const input = document.getElementById('quizAnswer');
+      const btn = document.getElementById('quizSubmitBtn');
+      if (btn) btn.addEventListener('click', submitQuizAnswer);
+      if (input) {
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitQuizAnswer();
+          }
+        });
+        input.focus();
+      }
+    }
+
+    async function submitQuizAnswer() {
+      if (quiz.locked || !quiz.current) return;
+      const input = document.getElementById('quizAnswer');
+      const btn = document.getElementById('quizSubmitBtn');
+      const feedback = document.getElementById('quizFeedback');
+      if (!input || !feedback) return;
+      const answer = input.value.trim();
+      if (!answer) {
+        feedback.innerHTML = '<div class="quiz-feedback bad"><b>先写产物</b><small>多个产物用 + 分隔，例如“水×2”。</small></div>';
+        input.focus();
+        return;
+      }
+      quiz.locked = true;
+      input.disabled = true;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/quiz/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reactionId: quiz.current.reactionId, answer })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          quiz.locked = false;
+          input.disabled = false;
+          if (btn) btn.disabled = false;
+          feedback.innerHTML = '<div class="quiz-feedback bad"><b>校验失败</b><small>' + escapeHtml(data.error || '未知错误') + '</small></div>';
+          return;
+        }
+        quiz.answered++;
+        if (data.correct) {
+          quiz.correct++;
+          quiz.streak++;
+          quiz.best = Math.max(quiz.best, quiz.streak);
+        } else {
+          quiz.streak = 0;
+          quiz.wrong.push({
+            prompt: quiz.current.prompt,
+            expected: data.expected,
+            explanation: data.explanation,
+            reactionId: data.reactionId
+          });
+        }
+        updateQuizStats();
+
+        let html;
+        if (data.correct) {
+          html = `<div class="quiz-feedback good"><b>${escapeHtml(data.message)}</b><small>${escapeHtml(data.explanation)}</small></div>`;
+        } else {
+          const details = [];
+          if (data.unknown && data.unknown.length) details.push('未识别：' + data.unknown.join('、'));
+          if (data.missing) details.push('缺少：' + data.missing);
+          if (data.extra) details.push('多写：' + data.extra);
+          html = `<div class="quiz-feedback bad"><b>${escapeHtml(data.message)}</b><small>正确答案：${escapeHtml(data.expected)}</small><small>反应式：${escapeHtml(data.explanation)}</small>${details.map(item => '<small>' + escapeHtml(item) + '</small>').join('')}</div>`;
+        }
+        feedback.innerHTML = html;
+
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'primary quiz-next';
+        nextBtn.textContent = quiz.index + 1 >= quiz.questions.length ? '查看本轮结果' : '下一题';
+        nextBtn.addEventListener('click', nextQuiz);
+        feedback.appendChild(nextBtn);
+      } catch (err) {
+        quiz.locked = false;
+        input.disabled = false;
+        if (btn) btn.disabled = false;
+        feedback.innerHTML = '<div class="quiz-feedback bad"><b>连接失败</b><small>' + escapeHtml(err.message) + '</small></div>';
+      }
+    }
+
+    function nextQuiz() {
+      if (quiz.index + 1 < quiz.questions.length) {
+        quiz.index++;
+        renderQuizQuestion();
+      } else {
+        renderQuizSummary();
+      }
+    }
+
+    function renderQuizSummary() {
+      const total = quiz.questions.length;
+      const accuracy = total ? Math.round(quiz.correct / total * 100) : 0;
+      const wrongHtml = quiz.wrong.length
+        ? '<p class="quiz-desc">错题回顾：</p>' + quiz.wrong.map(item =>
+            `<div class="quiz-wrong-item"><b>${escapeHtml(item.prompt)}</b><br>正确答案：${escapeHtml(item.expected)}<br>${escapeHtml(item.explanation)}</div>`
+          ).join('')
+        : '<p class="quiz-desc">全对，反应式记得很稳。</p>';
+      quizBox.innerHTML = `
+        <div class="quiz-summary">
+          <h3>本轮完成：${quiz.correct} / ${total}</h3>
+          <p>正确率 ${accuracy}% · 最高连对 ${quiz.best} 题。</p>
+          ${wrongHtml}
+          <div class="quiz-teen"><button class="primary" id="quizAgainBtn">再来一轮</button></div>
+        </div>`;
+      const again = document.getElementById('quizAgainBtn');
+      if (again) again.addEventListener('click', startQuiz);
+    }
+
+    quizStartBtn.addEventListener('click', startQuiz);
+
+    document.addEventListener('focusin', e => {
+      const el = e.target;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+        lastFocusedInput = el;
+      }
+    });
+
+    function forceSourceLabel(el) {
+      const map = { question: '聊天框', manualText: '手动输入', hand: '手牌', quizAnswer: '答题框' };
+      return map[el && el.id] || '输入框';
+    }
+
+    function getForceCandidate() {
+      const candidates = [lastFocusedInput, manualText, question].filter(el => el && typeof el.value === 'string');
+      for (const el of candidates) {
+        const text = el.value.trim();
+        if (text) return { text, source: forceSourceLabel(el) };
+      }
+      return null;
+    }
+
+    async function loadDisputes() {
+      try {
+        const res = await fetch('/api/disputes');
+        const data = await res.json();
+        const items = data.items || [];
+        if (!items.length) {
+          disputeList.innerHTML = '<span class="empty">暂无质疑条目。</span>';
+          return;
+        }
+        disputeList.innerHTML = items.map(item => {
+          const when = item.createdAt ? new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false }) : '';
+          return `<div class="dispute-item">
+            <span class="wavy">${escapeHtml(item.text)}</span>
+            <span class="dispute-meta">${escapeHtml(item.source || '输入')} · ${escapeHtml(when)} · 连等号标记</span>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        disputeList.innerHTML = '<span class="empty">质疑池连接失败：' + escapeHtml(err.message) + '</span>';
+      }
+    }
+
+    async function forceDispute() {
+      const candidate = getForceCandidate();
+      if (!candidate) {
+        disputeStatus.textContent = '先输入带连等号（==）的文本，再连按图标。';
+        return;
+      }
+      if (!/==|＝＝/.test(candidate.text)) {
+        disputeStatus.textContent = '未检测到连等号（==）；普通反应请走「校验并加入」。';
+        return;
+      }
+      disputeStatus.textContent = '强制写入中…';
+      try {
+        const res = await fetch('/api/disputes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: candidate.text, source: candidate.source })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          disputeStatus.textContent = '写入失败：' + (data.error || '未知错误');
+          return;
+        }
+        await loadDisputes();
+        disputeStatus.textContent = '已强制写入质疑池（来源：' + candidate.source + '）';
+      } catch (err) {
+        disputeStatus.textContent = '连接失败：' + err.message;
+      }
+    }
+
+    if (forceIcon) {
+      forceIcon.addEventListener('click', event => {
+        if (event.button !== 0) return;
+        const now = performance.now();
+        forceClickTimes = forceClickTimes.filter(t => now - t <= 500);
+        forceClickTimes.push(now);
+        if (forceClickTimes.length >= 3) {
+          forceClickTimes = [];
+          forceDispute();
+        }
+      });
+    }
+
+    if (disputeClearBtn) {
+      disputeClearBtn.addEventListener('click', async () => {
+        if (!confirm('确定清空质疑池？')) return;
+        try {
+          await fetch('/api/disputes/clear', { method: 'POST' });
+          await loadDisputes();
+          disputeStatus.textContent = '质疑池已清空。';
+        } catch (err) {
+          disputeStatus.textContent = '清空失败：' + err.message;
+        }
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    askBtn.addEventListener('click', () => ask(question.value));
+    question.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        ask(question.value);
+      }
+    });
+    suggestBtn.addEventListener('click', suggest);
+    hand.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        suggest();
+      }
+    });
+    document.getElementById('chips').addEventListener('click', e => {
+      const btn = e.target.closest('[data-q]');
+      if (btn) ask(btn.dataset.q);
+    });
+    document.getElementById('reloadBtn').addEventListener('click', async () => {
+      try {
+        await fetch('/api/reload', { method: 'POST' });
+        await loadHealth();
+        addMessage('bot', '语料已重新加载。');
+      } catch (err) {
+        addMessage('bot', '重新加载失败：' + err.message);
+      }
+    });
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        document.getElementById('statCards').textContent = data.cards;
+        document.getElementById('statReactions').textContent = data.reactions;
+        document.getElementById('statCorpus').textContent = (data.extraCorpusFiles || []).length;
+        document.getElementById('statManual').textContent = data.manualReactions ?? 0;
+        quizAvailable.textContent = data.quizCandidates ?? '—';
+        document.getElementById('modeText').textContent = 'reaction-pool retrieval · ' + data.cards + ' cards';
+      } catch (err) {
+        document.getElementById('statusText').textContent = '服务未连接';
+      }
+    }
+    loadHealth();
+    loadDisputes();
+  </script>
+</body>
+</html>
